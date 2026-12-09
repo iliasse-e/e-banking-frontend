@@ -429,6 +429,19 @@ a {
   font-weight: 500;
 }
 
+.form-alert-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-md);
+  background: var(--status-danger-bg);
+  color: var(--status-danger-ink);
+  border: 1px solid var(--status-danger-border);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
 /* Search & filter toolbar */
 .toolbar {
   display: flex;

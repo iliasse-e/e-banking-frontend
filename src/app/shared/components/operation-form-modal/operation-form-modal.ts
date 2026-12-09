@@ -29,6 +29,10 @@ import { extractApiErrorMessage } from '../../../core/utils/http.utils';
 
           <form [formGroup]="form" (ngSubmit)="submit()">
             <div class="modal-body">
+              @if (formError(); as errMsg) {
+                <div class="form-alert-error" role="alert">{{ errMsg }}</div>
+              }
+
               <div class="form-group">
                 <span class="form-label">Type d’opération <span class="required">*</span></span>
                 <div class="type-toggle">
@@ -188,6 +192,7 @@ export class OperationFormModalComponent {
   readonly saved = output<AccountOperationDTO>();
 
   readonly saving = signal(false);
+  readonly formError = signal<string | null>(null);
 
   readonly form = this.fb.nonNullable.group({
     operationType: ['CREDIT' as OperationType, [Validators.required]],
@@ -199,6 +204,7 @@ export class OperationFormModalComponent {
   constructor() {
     effect(() => {
       if (this.open()) {
+        this.formError.set(null);
         const current = this.operation();
         if (current) {
           this.form.reset({
@@ -247,6 +253,7 @@ export class OperationFormModalComponent {
         : new Date().toISOString(),
     };
 
+    this.formError.set(null);
     this.saving.set(true);
     const req$ =
       current?.id !== undefined
@@ -264,7 +271,7 @@ export class OperationFormModalComponent {
       },
       error: (err) => {
         this.saving.set(false);
-        this.toast.error('Impossible d’enregistrer l’opération', extractApiErrorMessage(err));
+        this.formError.set(extractApiErrorMessage(err));
       },
     });
   }

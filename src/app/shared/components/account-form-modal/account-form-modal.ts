@@ -34,6 +34,10 @@ import { extractApiErrorMessage } from '../../../core/utils/http.utils';
 
           <form [formGroup]="form" (ngSubmit)="submit()">
             <div class="modal-body">
+              @if (formError(); as errMsg) {
+                <div class="form-alert-error" role="alert">{{ errMsg }}</div>
+              }
+
               <div class="form-group">
                 <label class="form-label" for="acc-customer">
                   Titulaire (client) <span class="required">*</span>
@@ -161,6 +165,7 @@ export class AccountFormModalComponent {
   readonly saved = output<BankAccountDTO>();
 
   readonly saving = signal(false);
+  readonly formError = signal<string | null>(null);
   readonly loadingCustomers = signal(false);
   readonly customers = signal<CustomerDTO[]>([]);
 
@@ -174,6 +179,7 @@ export class AccountFormModalComponent {
   constructor() {
     effect(() => {
       if (this.open()) {
+        this.formError.set(null);
         this.loadCustomers();
         const current = this.account();
         if (current) {
@@ -235,6 +241,7 @@ export class AccountFormModalComponent {
       ...(matchedCustomer ? { customer: matchedCustomer } : {}),
     };
 
+    this.formError.set(null);
     this.saving.set(true);
     const req$ =
       current?.id !== undefined
@@ -252,7 +259,7 @@ export class AccountFormModalComponent {
       },
       error: (err) => {
         this.saving.set(false);
-        this.toast.error('Impossible d’enregistrer le compte', extractApiErrorMessage(err));
+        this.formError.set(extractApiErrorMessage(err));
       },
     });
   }

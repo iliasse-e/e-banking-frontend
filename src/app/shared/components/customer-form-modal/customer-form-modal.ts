@@ -29,6 +29,10 @@ import { extractApiErrorMessage } from '../../../core/utils/http.utils';
 
           <form [formGroup]="form" (ngSubmit)="submit()">
             <div class="modal-body">
+              @if (formError(); as errMsg) {
+                <div class="form-alert-error" role="alert">{{ errMsg }}</div>
+              }
+
               <div class="form-group">
                 <label class="form-label" for="customer-name">
                   Nom complet <span class="required">*</span>
@@ -111,6 +115,7 @@ export class CustomerFormModalComponent {
   readonly saved = output<CustomerDTO>();
 
   readonly saving = signal(false);
+  readonly formError = signal<string | null>(null);
 
   readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.minLength(2)]],
@@ -120,6 +125,7 @@ export class CustomerFormModalComponent {
   constructor() {
     effect(() => {
       if (this.open()) {
+        this.formError.set(null);
         const current = this.customer();
         if (current) {
           this.form.reset({ name: current.name, email: current.email });
@@ -143,6 +149,7 @@ export class CustomerFormModalComponent {
 
     const value = this.form.getRawValue();
     const current = this.customer();
+    this.formError.set(null);
     this.saving.set(true);
 
     const request$ =
@@ -168,7 +175,7 @@ export class CustomerFormModalComponent {
       },
       error: (err) => {
         this.saving.set(false);
-        this.toast.error('Impossible d’enregistrer le client', extractApiErrorMessage(err));
+        this.formError.set(extractApiErrorMessage(err));
       },
     });
   }
