@@ -8,12 +8,11 @@ Cette version utilise désormais **Keycloak** (OpenID Connect / OAuth2 avec PKCE
 
 ## Profils de test
 
-- **Client**
-  - `username`: `client1`
-  - `password`: `pass123`
-- **Admin**
-  - `username`: `admin1`
-  - `password`: `admin123`
+- **User**
+  - `username`: `client_test`
+  - `password`: `1234`
+
+Si nécéssaire, aller sur la console keycloak et créer un profil admin
 
 ## Configuration Keycloak
 
