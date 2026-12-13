@@ -69,13 +69,13 @@ describe('errorInterceptor', () => {
 
     http
       .post(
-        `${environment.apiBaseUrl}/api/auth/login`,
-        { username: 'a', password: 'b' },
+        `${environment.apiBaseUrl}/customers`,
+        { name: 'Test' },
         { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
       )
       .subscribe({ error: () => undefined });
 
-    const req = httpMock.expectOne(`${environment.apiBaseUrl}/api/auth/login`);
+    const req = httpMock.expectOne(`${environment.apiBaseUrl}/customers`);
     req.flush({ message: 'Invalid' }, { status: 400, statusText: 'Bad Request' });
 
     expect(toastSpy).not.toHaveBeenCalled();

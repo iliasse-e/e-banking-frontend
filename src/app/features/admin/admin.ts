@@ -26,7 +26,7 @@ import { AuthService } from '../../core/services/auth.service';
         <div class="card-header">
           <div>
             <h2 class="card-title">Session active</h2>
-            <p class="card-subtitle">Informations extraites du jeton JWT</p>
+            <p class="card-subtitle">Informations extraites du jeton JWT Keycloak</p>
           </div>
           <span class="badge badge-success">
             <span class="badge-dot"></span>

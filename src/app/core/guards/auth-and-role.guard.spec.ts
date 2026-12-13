@@ -1,4 +1,3 @@
-import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import {
   ActivatedRouteSnapshot,
@@ -7,8 +6,9 @@ import {
   RouterStateSnapshot,
   UrlTree,
 } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthService } from '../services/auth.service';
+import Keycloak from 'keycloak-js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthService, KEYCLOAK_CLIENT } from '../services/auth.service';
 import { ToastService } from '../services/toast.service';
 import { authGuard } from './auth.guard';
 import { roleGuard } from './role.guard';
@@ -16,29 +16,47 @@ import { roleGuard } from './role.guard';
 function createFakeJwt(payload: Record<string, unknown>): string {
   const encode = (obj: Record<string, unknown>) =>
     btoa(JSON.stringify(obj)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode(payload)}.signature`;
+  return `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode(payload)}.signature`;
 }
 
-describe('authGuard & roleGuard', () => {
+describe('authGuard & roleGuard (Keycloak)', () => {
   let authService: AuthService;
   let toastService: ToastService;
   let router: Router;
+  let keycloakMock: {
+    authenticated: boolean;
+    didInitialize: boolean;
+    token?: string;
+    init: ReturnType<typeof vi.fn>;
+    clearToken: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
-    sessionStorage.clear();
+    keycloakMock = {
+      authenticated: false,
+      didInitialize: false,
+      token: undefined,
+      init: vi.fn(async () => {
+        keycloakMock.didInitialize = true;
+        return keycloakMock.authenticated;
+      }),
+      clearToken: vi.fn(async () => undefined),
+    };
+
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideRouter([])],
+      providers: [
+        provideRouter([]),
+        { provide: KEYCLOAK_CLIENT, useValue: keycloakMock as unknown as Keycloak },
+      ],
     });
     authService = TestBed.inject(AuthService);
     toastService = TestBed.inject(ToastService);
     router = TestBed.inject(Router);
   });
 
-  afterEach(() => {
-    sessionStorage.clear();
-  });
+  it('authGuard redirects unauthenticated users to /login with returnUrl', async () => {
+    await authService.init();
 
-  it('authGuard redirects unauthenticated users to /login with returnUrl', () => {
     const result = TestBed.runInInjectionContext(() =>
       authGuard({} as ActivatedRouteSnapshot, { url: '/accounts/42' } as RouterStateSnapshot),
     );
@@ -47,13 +65,14 @@ describe('authGuard & roleGuard', () => {
     expect(router.serializeUrl(result as UrlTree)).toBe('/login?returnUrl=%2Faccounts%2F42');
   });
 
-  it('authGuard allows authenticated users', () => {
-    const jwt = createFakeJwt({
-      sub: 'alice',
-      roles: ['ROLE_CLIENT'],
+  it('authGuard allows authenticated users', async () => {
+    keycloakMock.authenticated = true;
+    keycloakMock.token = createFakeJwt({
+      preferred_username: 'client1',
+      realm_access: { roles: ['ROLE_CLIENT'] },
       exp: Math.floor(Date.now() / 1000) + 3600,
     });
-    authService.setSession({ accessToken: jwt, tokenType: 'Bearer' });
+    await authService.init();
 
     const result = TestBed.runInInjectionContext(() =>
       authGuard({} as ActivatedRouteSnapshot, { url: '/accounts' } as RouterStateSnapshot),
@@ -62,13 +81,14 @@ describe('authGuard & roleGuard', () => {
     expect(result).toBe(true);
   });
 
-  it('roleGuard blocks ROLE_CLIENT from ROLE_ADMIN route without logging out', () => {
-    const jwt = createFakeJwt({
-      sub: 'client',
-      roles: ['ROLE_CLIENT'],
+  it('roleGuard blocks ROLE_CLIENT from ROLE_ADMIN route without logging out', async () => {
+    keycloakMock.authenticated = true;
+    keycloakMock.token = createFakeJwt({
+      preferred_username: 'client1',
+      realm_access: { roles: ['CLIENT'] },
       exp: Math.floor(Date.now() / 1000) + 3600,
     });
-    authService.setSession({ accessToken: jwt, tokenType: 'Bearer' });
+    await authService.init();
     const toastSpy = vi.spyOn(toastService, 'error');
 
     const guard = roleGuard('ROLE_ADMIN');
@@ -82,13 +102,14 @@ describe('authGuard & roleGuard', () => {
     expect(toastSpy).toHaveBeenCalled();
   });
 
-  it('roleGuard allows ROLE_ADMIN', () => {
-    const jwt = createFakeJwt({
-      sub: 'admin',
-      roles: ['ROLE_ADMIN'],
+  it('roleGuard allows ADMIN or ROLE_ADMIN from Keycloak realm roles', async () => {
+    keycloakMock.authenticated = true;
+    keycloakMock.token = createFakeJwt({
+      preferred_username: 'admin1',
+      realm_access: { roles: ['ADMIN'] },
       exp: Math.floor(Date.now() / 1000) + 3600,
     });
-    authService.setSession({ accessToken: jwt, tokenType: 'Bearer' });
+    await authService.init();
 
     const guard = roleGuard('ROLE_ADMIN');
     const result = TestBed.runInInjectionContext(() =>

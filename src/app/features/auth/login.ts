@@ -1,15 +1,11 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/services/auth.service';
-import { ToastService } from '../../core/services/toast.service';
-import { normalizeHttpError } from '../../core/utils/http.utils';
 
 @Component({
   selector: 'app-login-page',
   standalone: true,
-  imports: [ReactiveFormsModule],
   template: `
     <div class="login-shell">
       <div class="login-card card">
@@ -21,7 +17,7 @@ import { normalizeHttpError } from '../../core/utils/http.utils';
           </div>
           <div>
             <h1 class="login-title">Valence Bank</h1>
-            <p class="login-subtitle">Console de gestion bancaire sécurisée</p>
+            <p class="login-subtitle">Authentification centralisée via Keycloak</p>
           </div>
         </div>
 
@@ -35,7 +31,7 @@ import { normalizeHttpError } from '../../core/utils/http.utils';
           </div>
         }
 
-        @if (errorMessage(); as errMsg) {
+        @if (errorMessage() || authService.authError(); as errMsg) {
           <div class="alert alert-danger" role="alert">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="10" />
@@ -45,63 +41,25 @@ import { normalizeHttpError } from '../../core/utils/http.utils';
           </div>
         }
 
-        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-          <div class="form-group">
-            <label class="form-label" for="login-username">
-              Identifiant <span class="required">*</span>
-            </label>
-            <input
-              id="login-username"
-              type="text"
-              class="form-control"
-              [class.is-invalid]="isInvalid('username')"
-              formControlName="username"
-              placeholder="Ex: admin ou client"
-              autocomplete="username"
-            />
-            @if (isInvalid('username')) {
-              <span class="form-error">Veuillez saisir votre nom d’utilisateur.</span>
-            }
+        <div class="sso-box">
+          <p class="sso-description">
+            Connectez-vous avec votre compte Keycloak pour accéder à la console de gestion
+            bancaire.
+          </p>
+          <div class="sso-meta">
+            <span class="sso-label">Royaume</span>
+            <span class="sso-value mono">{{ realm }}</span>
           </div>
+        </div>
 
-          <div class="form-group">
-            <label class="form-label" for="login-password">
-              Mot de passe <span class="required">*</span>
-            </label>
-            <div class="password-field">
-              <input
-                id="login-password"
-                [type]="showPassword() ? 'text' : 'password'"
-                class="form-control"
-                [class.is-invalid]="isInvalid('password')"
-                formControlName="password"
-                placeholder="••••••••"
-                autocomplete="current-password"
-              />
-              <button
-                type="button"
-                class="password-toggle"
-                (click)="showPassword.set(!showPassword())"
-                [attr.aria-label]="
-                  showPassword() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
-                "
-              >
-                {{ showPassword() ? 'Masquer' : 'Afficher' }}
-              </button>
-            </div>
-            @if (isInvalid('password')) {
-              <span class="form-error">Veuillez saisir votre mot de passe.</span>
-            }
-          </div>
-
-          <button
-            type="submit"
-            class="btn btn-primary login-submit"
-            [disabled]="submitting()"
-          >
-            {{ submitting() ? 'Connexion en cours...' : 'Se connecter' }}
-          </button>
-        </form>
+        <button
+          type="button"
+          class="btn btn-primary login-submit"
+          [disabled]="redirecting()"
+          (click)="connectWithKeycloak()"
+        >
+          {{ redirecting() ? 'Redirection vers Keycloak...' : 'Se connecter avec Keycloak' }}
+        </button>
       </div>
     </div>
   `,
@@ -162,44 +120,44 @@ import { normalizeHttpError } from '../../core/utils/http.utils';
       color: var(--ink-muted);
     }
 
-    form {
+    .sso-box {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: 0.75rem;
+      padding: 0.875rem 1rem;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle, rgba(15, 23, 42, 0.03));
+      border: 1px solid var(--border-subtle);
     }
 
-    .password-field {
-      position: relative;
+    .sso-description {
+      margin: 0;
+      font-size: 0.84375rem;
+      line-height: 1.5;
+      color: var(--ink-secondary, var(--ink-muted));
+    }
+
+    .sso-meta {
       display: flex;
       align-items: center;
-
-      input {
-        padding-right: 4.75rem;
-      }
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.78125rem;
     }
 
-    .password-toggle {
-      position: absolute;
-      right: 0.5rem;
-      background: transparent;
-      border: none;
+    .sso-label {
       color: var(--ink-muted);
-      font-size: 0.75rem;
-      font-weight: 600;
-      cursor: pointer;
-      padding: 0.25rem 0.5rem;
-      border-radius: var(--radius-sm);
+      font-weight: 500;
+    }
 
-      &:hover {
-        color: var(--ink-primary);
-        background: var(--bg-hover);
-      }
+    .sso-value {
+      color: var(--ink-primary);
+      font-weight: 600;
     }
 
     .login-submit {
       width: 100%;
       height: 42px;
-      margin-top: 0.25rem;
     }
 
     .alert {
@@ -234,63 +192,31 @@ import { normalizeHttpError } from '../../core/utils/http.utils';
   `,
 })
 export class LoginPage {
-  private readonly fb = inject(FormBuilder);
-  private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly toast = inject(ToastService);
   readonly authService = inject(AuthService);
 
-  readonly submitting = signal(false);
-  readonly showPassword = signal(false);
+  readonly realm = environment.keycloak.realm;
+  readonly redirecting = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
-  readonly form = this.fb.nonNullable.group({
-    username: ['', [Validators.required]],
-    password: ['', [Validators.required]],
-  });
-
-  isInvalid(controlName: 'username' | 'password'): boolean {
-    const ctrl = this.form.controls[controlName];
-    return ctrl.invalid && (ctrl.dirty || ctrl.touched);
-  }
-
-  submit(): void {
-    if (this.form.invalid || this.submitting()) {
-      this.form.markAllAsTouched();
+  async connectWithKeycloak(): Promise<void> {
+    if (this.redirecting()) {
       return;
     }
 
     this.errorMessage.set(null);
-    this.submitting.set(true);
+    this.redirecting.set(true);
 
-    const { username, password } = this.form.getRawValue();
-    this.authService.login({ username: username.trim(), password }).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.toast.success(
-          'Connexion réussie',
-          `Bienvenue ${this.authService.username() ?? username.trim()}`,
-        );
-        const returnUrl = this.resolveSafeReturnUrl();
-        void this.router.navigateByUrl(returnUrl);
-      },
-      error: (err: unknown) => {
-        this.submitting.set(false);
-        if (err instanceof HttpErrorResponse) {
-          if (err.status === 401) {
-            this.errorMessage.set('Nom d’utilisateur ou mot de passe incorrect.');
-            return;
-          }
-          this.errorMessage.set(normalizeHttpError(err).message);
-          return;
-        }
-        if (err instanceof Error) {
-          this.errorMessage.set(err.message);
-          return;
-        }
-        this.errorMessage.set('Impossible de finaliser la connexion.');
-      },
-    });
+    try {
+      await this.authService.login(this.resolveSafeReturnUrl());
+    } catch (err: unknown) {
+      this.redirecting.set(false);
+      if (err instanceof Error && err.message) {
+        this.errorMessage.set(err.message);
+      } else {
+        this.errorMessage.set('Impossible d’initialiser la connexion Keycloak.');
+      }
+    }
   }
 
   private resolveSafeReturnUrl(): string {

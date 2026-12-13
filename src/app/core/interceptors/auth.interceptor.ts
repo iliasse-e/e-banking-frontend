@@ -1,12 +1,11 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, throwError } from 'rxjs';
+import { catchError, from, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../services/auth.service';
 import { ToastService } from '../services/toast.service';
 
-const LOGIN_ENDPOINT_PATH = '/api/auth/login';
 let handlingUnauthorized = false;
 
 function isApiRequest(url: string): boolean {
@@ -19,37 +18,36 @@ function isApiRequest(url: string): boolean {
   );
 }
 
-function isLoginEndpoint(url: string): boolean {
-  return url.includes(LOGIN_ENDPOINT_PATH);
-}
-
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const toast = inject(ToastService);
   const router = inject(Router);
 
   const apiCall = isApiRequest(req.url);
-  const loginCall = isLoginEndpoint(req.url);
 
-  let outgoingReq = req;
-  if (apiCall && !loginCall && !req.headers.has('Authorization')) {
-    const authHeader = authService.getAuthorizationHeaderValue();
-    if (authHeader) {
-      outgoingReq = req.clone({
-        setHeaders: {
-          Authorization: authHeader,
-        },
-      });
-    }
-  }
+  const request$ =
+    apiCall && !req.headers.has('Authorization')
+      ? from(authService.getFreshAuthorizationHeaderValue()).pipe(
+          switchMap((authHeader) => {
+            const outgoingReq = authHeader
+              ? req.clone({
+                  setHeaders: {
+                    Authorization: authHeader,
+                  },
+                })
+              : req;
+            return next(outgoingReq);
+          }),
+        )
+      : next(req);
 
-  return next(outgoingReq).pipe(
+  return request$.pipe(
     catchError((err: unknown) => {
       if (!(err instanceof HttpErrorResponse)) {
         return throwError(() => err);
       }
 
-      if (err.status === 401 && !loginCall) {
+      if (err.status === 401) {
         const hadTokenOrNotOnLogin =
           authService.accessToken() !== null || !router.url.startsWith('/login');
 
@@ -57,9 +55,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           handlingUnauthorized = true;
           const message = 'Session expirée, reconnectez-vous.';
           toast.error('Session expirée', message);
-          authService.logout({
+          void authService.logout({
             reason: message,
             returnUrl: router.url,
+            localOnly: true,
           });
           queueMicrotask(() => {
             handlingUnauthorized = false;
