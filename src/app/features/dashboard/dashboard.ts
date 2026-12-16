@@ -10,10 +10,10 @@ import {
 import { BankAccountService } from '../../core/services/bank-account.service';
 import { CustomerService } from '../../core/services/customer.service';
 import { OperationService } from '../../core/services/operation.service';
-import { AccountFormModalComponent } from '../../shared/components/account-form-modal/account-form-modal';
 import { CustomerFormModalComponent } from '../../shared/components/customer-form-modal/customer-form-modal';
 import { OperationFormModalComponent } from '../../shared/components/operation-form-modal/operation-form-modal';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge';
+import { AccountCreateFormModalComponent } from '../../shared/components/account-create-form-modal/account-create-form-modal';
 
 @Component({
   selector: 'app-dashboard',
@@ -24,8 +24,8 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
     DatePipe,
     StatusBadgeComponent,
     CustomerFormModalComponent,
-    AccountFormModalComponent,
     OperationFormModalComponent,
+    AccountCreateFormModalComponent
   ],
   template: `
     <div class="page-header">
@@ -286,7 +286,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
       (close)="showCustomerModal.set(false)"
       (saved)="onEntitySaved()"
     />
-    <app-account-form-modal
+    <app-account-create-form-modal
       [open]="showAccountModal()"
       (close)="showAccountModal.set(false)"
       (saved)="onEntitySaved()"

@@ -1,7 +1,7 @@
 import { Component, effect, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  AccountStatus,
+  BankAccountCreateDTO,
   BankAccountDTO,
   CustomerDTO,
 } from '../../../core/models/banking.models';
@@ -11,7 +11,7 @@ import { ToastService } from '../../../core/services/toast.service';
 import { extractApiErrorMessage } from '../../../core/utils/http.utils';
 
 @Component({
-  selector: 'app-account-form-modal',
+  selector: 'app-account-create-form-modal',
   standalone: true,
   imports: [ReactiveFormsModule],
   template: `
@@ -24,7 +24,7 @@ import { extractApiErrorMessage } from '../../../core/utils/http.utils';
           (click)="$event.stopPropagation()"
         >
           <div class="modal-header">
-            <h3>{{ account() ? 'Modifier le compte bancaire' : 'Ouvrir un compte bancaire' }}</h3>
+            <h3>{{ 'Ouvrir un compte bancaire' }}</h3>
             <button type="button" class="btn-icon" (click)="close.emit()" aria-label="Fermer">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M18 6 6 18M6 6l12 12" />
@@ -67,7 +67,7 @@ import { extractApiErrorMessage } from '../../../core/utils/http.utils';
               <div class="grid-2">
                 <div class="form-group">
                   <label class="form-label" for="acc-balance">
-                    Solde {{ account() ? '' : 'initial' }} <span class="required">*</span>
+                    Solde initial <span class="required">*</span>
                   </label>
                   <input
                     id="acc-balance"
@@ -99,12 +99,11 @@ import { extractApiErrorMessage } from '../../../core/utils/http.utils';
 
               <div class="form-group">
                 <label class="form-label" for="acc-status">
-                  Statut du compte <span class="required">*</span>
+                  Type du compte <span class="required">*</span>
                 </label>
-                <select id="acc-status" class="form-control" formControlName="status">
-                  <option value="ACTIVATED">ACTIVATED — Activé</option>
-                  <option value="CREATED">CREATED — Créé (en attente)</option>
-                  <option value="SUSPENDED">SUSPENDED — Suspendu</option>
+                <select id="acc-status" class="form-control" formControlName="type">
+                  <option value="SAVING">Compte épargne</option>
+                  <option value="CURRENT">Compte courant</option>
                 </select>
               </div>
             </div>
@@ -126,9 +125,7 @@ import { extractApiErrorMessage } from '../../../core/utils/http.utils';
                 {{
                   saving()
                     ? 'Enregistrement...'
-                    : account()
-                      ? 'Mettre à jour'
-                      : 'Créer le compte'
+                    : 'Créer le compte'
                 }}
               </button>
             </div>
@@ -151,15 +148,13 @@ import { extractApiErrorMessage } from '../../../core/utils/http.utils';
     }
   `,
 })
-export class AccountFormModalComponent {
+export class AccountCreateFormModalComponent {
   private readonly fb = inject(FormBuilder);
   private readonly accountService = inject(BankAccountService);
   private readonly customerService = inject(CustomerService);
   private readonly toast = inject(ToastService);
 
   readonly open = input<boolean>(false);
-  readonly account = input<BankAccountDTO | null>(null);
-  readonly presetCustomerId = input<number | null>(null);
 
   readonly close = output<void>();
   readonly saved = output<BankAccountDTO>();
@@ -173,7 +168,7 @@ export class AccountFormModalComponent {
     customerId: ['', [Validators.required]],
     balance: [0, [Validators.required]],
     currency: ['EUR', [Validators.required]],
-    status: ['ACTIVATED' as AccountStatus, [Validators.required]],
+    type: ['SAVING', [Validators.required]],
   });
 
   constructor() {
@@ -181,23 +176,6 @@ export class AccountFormModalComponent {
       if (this.open()) {
         this.formError.set(null);
         this.loadCustomers();
-        const current = this.account();
-        if (current) {
-          this.form.reset({
-            customerId: current.customer?.id !== undefined ? String(current.customer.id) : '',
-            balance: current.balance ?? 0,
-            currency: current.currency || 'EUR',
-            status: current.status || 'CREATED',
-          });
-        } else {
-          const preset = this.presetCustomerId();
-          this.form.reset({
-            customerId: preset !== null ? String(preset) : '',
-            balance: 0,
-            currency: 'EUR',
-            status: 'ACTIVATED',
-          });
-        }
       }
     });
   }
@@ -227,33 +205,24 @@ export class AccountFormModalComponent {
     }
 
     const raw = this.form.getRawValue();
-    const customerIdNum = Number(raw.customerId);
-    const matchedCustomer =
-      this.customers().find((c) => c.id === customerIdNum) ?? this.account()?.customer;
 
-    const current = this.account();
-    const payload: BankAccountDTO = {
-      ...(current?.id !== undefined ? { id: current.id } : {}),
+    const payload: BankAccountCreateDTO = {
       balance: Number(raw.balance),
       currency: raw.currency,
-      status: raw.status,
-      createdAt: current?.createdAt ?? new Date().toISOString(),
-      ...(matchedCustomer ? { customer: matchedCustomer } : {}),
+      customerId: raw.customerId,
+      type: raw.type as "SAVING" | "CURRENT",
     };
 
     this.formError.set(null);
     this.saving.set(true);
-    const req$ =
-      current?.id !== undefined
-        ? this.accountService.updateBankAccount(current.id, payload)
-        : this.accountService.createBankAccount(payload);
+    const req$ = this.accountService.createBankAccount(payload);
 
     req$.subscribe({
       next: (result) => {
         this.saving.set(false);
         this.toast.success(
-          current ? 'Compte mis à jour' : 'Compte bancaire créé',
-          `Statut ${result.status ?? payload.status} — Solde ${result.balance ?? payload.balance} ${result.currency ?? payload.currency}`,
+          'Compte bancaire créé',
+          `Statut ${result.status ?? payload.type} — Solde ${result.balance ?? payload.balance} ${result.currency ?? payload.currency}`,
         );
         this.saved.emit(result);
       },

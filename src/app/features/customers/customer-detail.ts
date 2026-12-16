@@ -7,7 +7,7 @@ import { BankAccountService } from '../../core/services/bank-account.service';
 import { CustomerService } from '../../core/services/customer.service';
 import { ToastService } from '../../core/services/toast.service';
 import { extractApiErrorMessage } from '../../core/utils/http.utils';
-import { AccountFormModalComponent } from '../../shared/components/account-form-modal/account-form-modal';
+import { AccountModifyFormModalComponent } from '../../shared/components/account-modify-form-modal/account-modify-form-modal';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { CustomerFormModalComponent } from '../../shared/components/customer-form-modal/customer-form-modal';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge';
@@ -21,7 +21,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
     DatePipe,
     StatusBadgeComponent,
     CustomerFormModalComponent,
-    AccountFormModalComponent,
+    AccountModifyFormModalComponent,
     ConfirmDialogComponent,
   ],
   template: `
@@ -142,9 +142,8 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
       (saved)="onReload()"
     />
 
-    <app-account-form-modal
+    <app-account-modify-form-modal
       [open]="accountModalOpen()"
-      [presetCustomerId]="customer()?.id ?? null"
       (close)="accountModalOpen.set(false)"
       (saved)="onReload()"
     />

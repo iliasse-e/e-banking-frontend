@@ -6,9 +6,9 @@ import { BankAccountDTO } from '../../core/models/banking.models';
 import { BankAccountService } from '../../core/services/bank-account.service';
 import { ToastService } from '../../core/services/toast.service';
 import { extractApiErrorMessage } from '../../core/utils/http.utils';
-import { AccountFormModalComponent } from '../../shared/components/account-form-modal/account-form-modal';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge';
+import { AccountCreateFormModalComponent } from '../../shared/components/account-create-form-modal/account-create-form-modal';
 
 type AccountFilterTab = 'all' | 'activated';
 
@@ -21,8 +21,8 @@ type AccountFilterTab = 'all' | 'activated';
     CurrencyPipe,
     DatePipe,
     StatusBadgeComponent,
-    AccountFormModalComponent,
     ConfirmDialogComponent,
+    AccountCreateFormModalComponent
   ],
   template: `
     <div class="page-header">
@@ -243,9 +243,8 @@ type AccountFilterTab = 'all' | 'activated';
       }
     </div>
 
-    <app-account-form-modal
+    <app-account-create-form-modal
       [open]="modalOpen()"
-      [account]="editingAccount()"
       (close)="modalOpen.set(false)"
       (saved)="onSaved()"
     />

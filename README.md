@@ -8,11 +8,21 @@ Cette version utilise désormais **Keycloak** (OpenID Connect / OAuth2 avec PKCE
 
 ## Profils de test
 
+Deux profils ont été créés pour cet exemple ayant le role `USER` et `ADMIN`, 
+Si nécéssaire, aller sur la console keycloak :
+
+Lancer le docker dans le serveur e-banking-backend : `docker compose up -d`
+
+Se rendre dans la console keycloak : `http://localhost:8180/admin/master/console/#/ebanking-realm`
+
 - **User**
   - `username`: `client_test`
   - `password`: `1234`
 
-Si nécéssaire, aller sur la console keycloak et créer un profil admin
+  - **Admin**
+  - `username`: `admin_test`
+  - `password`: `1234`
+
 
 ## Configuration Keycloak
 

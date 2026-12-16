@@ -13,7 +13,7 @@ import { BankAccountService } from '../../core/services/bank-account.service';
 import { OperationService } from '../../core/services/operation.service';
 import { ToastService } from '../../core/services/toast.service';
 import { extractApiErrorMessage } from '../../core/utils/http.utils';
-import { AccountFormModalComponent } from '../../shared/components/account-form-modal/account-form-modal';
+import { AccountModifyFormModalComponent } from '../../shared/components/account-modify-form-modal/account-modify-form-modal';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { OperationFormModalComponent } from '../../shared/components/operation-form-modal/operation-form-modal';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge';
@@ -29,7 +29,7 @@ type HistoryMode = 'paged' | 'full';
     CurrencyPipe,
     DatePipe,
     StatusBadgeComponent,
-    AccountFormModalComponent,
+    AccountModifyFormModalComponent,
     OperationFormModalComponent,
     ConfirmDialogComponent,
   ],
@@ -328,7 +328,7 @@ type HistoryMode = 'paged' | 'full';
       </div>
     }
 
-    <app-account-form-modal
+    <app-account-modify-form-modal
       [open]="editAccountOpen()"
       [account]="account()"
       (close)="editAccountOpen.set(false)"

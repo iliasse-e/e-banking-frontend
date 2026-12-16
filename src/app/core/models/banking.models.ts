@@ -17,6 +17,15 @@ export interface BankAccountDTO {
   customer?: CustomerDTO;
 }
 
+export interface BankAccountCreateDTO {
+  type: "CURRENT" | "SAVING"; // "CURRENT" ou "SAVING"
+  customerId: string;
+  balance?: number;
+  currency?: string;
+  overDraft?: number;    // utile si type = CURRENT
+  interestRate?: number; // utile si type = SAVING
+}
+
 export interface AccountOperationDTO {
   id?: number;
   operationDate?: string;
